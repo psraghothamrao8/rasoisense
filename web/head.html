@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RasoiSense demo</title>
+<meta name="claude:search" content="A working demo of RasoiSense, a kitchen helper that counts pressure cooker whistles and spots a gas hiss from sound, entirely in the browser. You play a sample kitchen recording or drop in your own, watch a sound timeline mark each whistle, set how many whistles to wait for, and log ingredients to ask later whether you added them. Dark navy page with a phone-style counter, mint and coral markers.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0A1430;--bg2:#13214A;--ink:#F4F6FF;--mute:#AEB8D8;--mint:#5CF2C3;--sun:#FFE27A;--red:#FF5D5D;--line:#2A3A6E}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px);color:var(--sun)}h2{font-size:26px;margin-bottom:10px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 18px}
+header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.main{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;margin-top:22px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.phone{background:#05091A;border:8px solid #2B3557;border-radius:38px;padding:22px 18px;text-align:center;min-height:440px;display:flex;flex-direction:column;gap:12px}
+.phone .big{font-size:84px;color:var(--mint)}
+.dots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.dots i{width:18px;height:18px;border-radius:50%;background:#26305A}.dots i.on{background:var(--mint)}
+.alert{display:none;background:var(--red);color:#fff;border-radius:18px;padding:12px;font-weight:600}.alert.show{display:block}
+.alert.ok{background:var(--mint);color:#062}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:18px}
+canvas{width:100%;height:220px;display:block;border-radius:14px;background:#05091A}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button,select,label.btn,input[type=text]{font:600 16px Inter,sans-serif;border-radius:14px;min-height:44px;padding:8px 16px;border:2px solid var(--line);background:#1B2B5C;color:var(--ink);cursor:pointer}
+button.pri,label.btn{background:var(--sun);color:#1A1400;border-color:var(--sun)}
+button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=text]{cursor:text;flex:1 1 220px}
+ul{list-style:none;padding:0;margin:10px 0 0}li{padding:8px 0;border-top:1px solid var(--line)}
+.w{color:var(--mint)}.h{color:var(--red)}.m{color:var(--mute);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px;margin-top:22px}
+.ans{margin-top:10px;font-weight:600;color:var(--sun);min-height:1.5em}
+footer{color:var(--mute);font-size:14px;padding-bottom:40px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div class="wrap">
+<header><h1>RasoiSense</h1><p>Your kitchen's third umpire. It counts pressure cooker whistles and notices a gas hiss, all on this device. Nothing you play here leaves the page.</p></header>
+<div class="main">
+ <div class="phone" aria-live="polite">
+  <div class="m">Pressure cooker</div>
+  <div class="big" id="count">0</div>
+  <div>whistles of <select id="target" aria-label="Whistles to wait for"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+  <div class="dots" id="dots"></div>
+  <div class="alert" id="alert"></div>
+  <div class="m" id="state">Press "Play sample kitchen" to start</div>
+ </div>
+ <div class="card">
+  <h2>What it hears</h2>
+  <canvas id="cv" aria-label="Sound timeline with whistles marked in mint and gas hiss in red"></canvas>
+  <div class="row">
+   <button class="pri" id="sample">Play sample kitchen</button>
+   <label class="btn">Use your own recording<input type="file" id="file" accept="audio/*,video/*"></label>
+   <button id="stop">Stop</button>
+   <span class="m" id="info"></span>
+  </div>
+  <ul id="events"></ul>
+ </div>
+</div>
+<div class="grid2">
+ <div class="card">
+  <h2>What went in the pot</h2>
+  <p class="m">Tap when you add something. In the phone app the camera does this for you.</p>
+  <div class="row" id="ing"></div>
+  <ul id="log"></ul>
+ </div>
+ <div class="card">
+  <h2>Ask it</h2>
+  <div class="row"><input type="text" id="q" placeholder="Did I add salt?" aria-label="Question"><button id="ask">Ask</button></div>
+  <div class="row" id="chips"></div>
+  <div class="ans" id="ans" aria-live="polite"></div>
+  <p class="m">Answered on the device from what it saw. With internet, Fireworks AI can take any question in Hindi or English.</p>
+ </div>
+</div>
+<footer><p>Prototype for the iQOO Builders Cup. In the phone app this runs live from the microphone; a web page can't use the mic here, so you play a recording instead. The sample kitchen is a made-up recording with three whistles and a gas hiss.</p></footer>
+</div>
+<script>
