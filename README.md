@@ -10,6 +10,16 @@ Your kitchen's third umpire. RasoiSense listens to the kitchen on the phone itse
 
 Built for the iQOO Builders Cup (Smart Living) and the Fireworks Ultra-fast Buildathon.
 
+## Install the Android app
+
+Every push to `main` builds the app on GitHub Actions and publishes `RasoiSense.apk` on the [latest release](../../releases/tag/latest). Install it on an Android 8+ phone, open it, tap **Start listening** and allow the microphone. Set the target whistle count; the phone speaks each whistle and tells you when to turn the stove off. **Try a sample kitchen** plays a recorded kitchen through the same detector if you have no cooker nearby.
+
+The app is a small native wrapper (`android/`) around `web/app.html`, which adds Indian English voice alerts, vibration and keep-screen-awake. Build the page with `sh web/build_app.sh`.
+
+## Pitch deck
+
+`docs/RasoiSense_pitch.pdf` (also `.pptx`).
+
 ## What's here
 
 | Folder | What it is |
