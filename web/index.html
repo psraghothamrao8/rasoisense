@@ -138,6 +138,47 @@ function analyse(x, sr) {
   const hiss = runs(f => f.flat > 0.35 && f.e > floor * 4, 3, 0.5).filter(h => !inW((h.t0 + h.t1) / 2));
   return { whistles, hiss, spec, dt, duration: x.length / sr };
 }
+
+// Streaming version for live microphone input. Feed any chunk size; calls onEvent({type, t0, t1}).
+class LiveDetector {
+  constructor(sr, onEvent, onFrame) {
+    this.sr = sr; this.on = onEvent; this.onFrame = onFrame || (() => {});
+    this.N = 2048; this.hop = 1024; this.buf = new Float32Array(0); this.f = 0;
+    this.win = new Float32Array(this.N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / this.N));
+    const binHz = sr / this.N; this.b0 = Math.round(1500 / binHz); this.b1 = Math.round(6000 / binHz); this.bh = Math.round(9000 / binHz);
+    this.hist = []; this.floor = 1e-9; this.w = null; this.h = null; this.dt = this.hop / sr;
+    this.re = new Float32Array(this.N); this.im = new Float32Array(this.N);
+  }
+  push(chunk) {
+    const b = new Float32Array(this.buf.length + chunk.length); b.set(this.buf); b.set(chunk, this.buf.length); this.buf = b;
+    while (this.buf.length >= this.N) { this.frame(this.buf.subarray(0, this.N)); this.buf = this.buf.slice(this.hop); }
+  }
+  frame(x) {
+    const { N, re, im } = this; for (let i = 0; i < N; i++) { re[i] = x[i] * this.win[i]; im[i] = 0; }
+    fft(re, im);
+    let tot = 1e-12, band = 1e-12, pk = 0, lsum = 0, cnt = 0, hb = 1e-12; const mag = new Float32Array(N / 2);
+    for (let k = 1; k < N / 2; k++) {
+      const m = re[k] * re[k] + im[k] * im[k]; mag[k] = m; tot += m;
+      if (k >= this.b0 && k <= this.b1) { band += m; if (m > pk) pk = m; }
+      if (k >= 40 && k <= this.bh) { lsum += Math.log(m + 1e-12); cnt++; hb += m; }
+    }
+    const t = this.f * this.dt; this.f++;
+    this.hist.push(tot); if (this.hist.length > 400) this.hist.shift();
+    if (this.f % 20 === 1) { const s = this.hist.slice().sort((a, b) => a - b); this.floor = s[Math.floor(s.length * 0.2)] || 1e-9; }
+    const ratio = band / tot, peak = pk / (band / (this.b1 - this.b0 + 1)), flat = Math.exp(lsum / cnt) / (hb / cnt);
+    const isW = this.f > 20 && ratio > 0.5 && peak > 10 && tot > this.floor * 8;
+    const isH = this.f > 20 && flat > 0.35 && tot > this.floor * 4 && !this.w;
+    this.onFrame(mag, t, isW, isH);
+    this.w = this.run(this.w, isW, t, 0.3, w => { if (w.t1 - w.t0 >= 0.45) this.on({ type: 'whistle', t0: w.t0, t1: w.t1 }); });
+    this.h = this.run(this.h, isH, t, 0.5, h => { if (h.fired) this.on({ type: 'hiss-end', t0: h.t0, t1: h.t1 }); });
+    if (this.h && !this.h.fired && this.h.t1 - this.h.t0 >= 3) { this.h.fired = true; this.on({ type: 'hiss', t0: this.h.t0, t1: this.h.t1 }); }
+  }
+  run(r, hit, t, gap, end) {
+    if (hit) { if (!r) r = { t0: t, t1: t + this.dt }; else r.t1 = t + this.dt; return r; }
+    if (r && t - r.t1 > gap) { end(r); return null; }
+    return r;
+  }
+}
 {
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));

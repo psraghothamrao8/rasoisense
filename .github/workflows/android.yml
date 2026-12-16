@@ -1,0 +1,39 @@
+name: Build Android app
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+      - name: Build web assets
+        run: sh web/build_app.sh
+      - name: Build APK
+        working-directory: android
+        run: gradle assembleRelease --no-daemon
+      - name: Rename APK
+        run: cp android/app/build/outputs/apk/release/app-release.apk RasoiSense.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: RasoiSense-apk
+          path: RasoiSense.apk
+      - name: Publish latest APK as a release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: RasoiSense app (latest build)
+          body: Install RasoiSense.apk on an Android phone (Android 8 or newer). Built automatically from main.
+          prerelease: false
+          make_latest: true
+          files: RasoiSense.apk
