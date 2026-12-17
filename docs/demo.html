@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RasoiSense demo</title>
+<meta name="claude:search" content="A working demo of RasoiSense, a kitchen helper that counts pressure cooker whistles and spots a gas hiss from sound, entirely in the browser. You play a sample kitchen recording or drop in your own, watch a sound timeline mark each whistle, set how many whistles to wait for, and log ingredients to ask later whether you added them. Dark navy page with a phone-style counter, mint and coral markers.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;800&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0A1430;--bg2:#13214A;--ink:#F4F6FF;--mute:#AEB8D8;--mint:#5CF2C3;--sun:#FFE27A;--red:#FF5D5D;--line:#2A3A6E}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,.big{font-family:"Baloo 2",system-ui,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(34px,6vw,52px);color:var(--sun)}h2{font-size:26px;margin-bottom:10px}
+.wrap{max-width:1240px;margin:0 auto;padding:20px 18px}
+header p{margin:6px 0 0;color:var(--mute);max-width:70ch}
+.main{display:grid;grid-template-columns:minmax(0,300px) minmax(0,1fr);gap:22px;margin-top:22px}
+@media(max-width:760px){.main{grid-template-columns:minmax(0,1fr)}}
+.phone{background:#05091A;border:8px solid #2B3557;border-radius:38px;padding:22px 18px;text-align:center;min-height:440px;display:flex;flex-direction:column;gap:12px}
+.phone .big{font-size:84px;color:var(--mint)}
+.dots{display:flex;gap:8px;justify-content:center;flex-wrap:wrap}.dots i{width:18px;height:18px;border-radius:50%;background:#26305A}.dots i.on{background:var(--mint)}
+.alert{display:none;background:var(--red);color:#fff;border-radius:18px;padding:12px;font-weight:600}.alert.show{display:block}
+.alert.ok{background:var(--mint);color:#062}
+.card{background:var(--bg2);border:1px solid var(--line);border-radius:22px;padding:18px}
+canvas{width:100%;height:220px;display:block;border-radius:14px;background:#05091A}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:12px}
+button,select,label.btn,input[type=text]{font:600 16px Inter,sans-serif;border-radius:14px;min-height:44px;padding:8px 16px;border:2px solid var(--line);background:#1B2B5C;color:var(--ink);cursor:pointer}
+button.pri,label.btn{background:var(--sun);color:#1A1400;border-color:var(--sun)}
+button:focus-visible,select:focus-visible,label.btn:focus-within,input:focus-visible{outline:3px solid var(--mint);outline-offset:2px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+input[type=text]{cursor:text;flex:1 1 220px}
+ul{list-style:none;padding:0;margin:10px 0 0}li{padding:8px 0;border-top:1px solid var(--line)}
+.w{color:var(--mint)}.h{color:var(--red)}.m{color:var(--mute);font-size:14px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:22px;margin-top:22px}
+.ans{margin-top:10px;font-weight:600;color:var(--sun);min-height:1.5em}
+footer{color:var(--mute);font-size:14px;padding-bottom:40px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style></head><body>
+<div class="wrap">
+<header><h1>RasoiSense</h1><p>Your kitchen's third umpire. It counts pressure cooker whistles and notices a gas hiss, all on this device. Nothing you play here leaves the page.</p></header>
+<div class="main">
+ <div class="phone" aria-live="polite">
+  <div class="m">Pressure cooker</div>
+  <div class="big" id="count">0</div>
+  <div>whistles of <select id="target" aria-label="Whistles to wait for"><option>1</option><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select></div>
+  <div class="dots" id="dots"></div>
+  <div class="alert" id="alert"></div>
+  <div class="m" id="state">Press "Play sample kitchen" to start</div>
+ </div>
+ <div class="card">
+  <h2>What it hears</h2>
+  <canvas id="cv" aria-label="Sound timeline with whistles marked in mint and gas hiss in red"></canvas>
+  <div class="row">
+   <button class="pri" id="sample">Play sample kitchen</button>
+   <label class="btn">Use your own recording<input type="file" id="file" accept="audio/*,video/*"></label>
+   <button id="stop">Stop</button>
+   <span class="m" id="info"></span>
+  </div>
+  <ul id="events"></ul>
+ </div>
+</div>
+<div class="grid2">
+ <div class="card">
+  <h2>What went in the pot</h2>
+  <p class="m">Tap when you add something. In the phone app the camera does this for you.</p>
+  <div class="row" id="ing"></div>
+  <ul id="log"></ul>
+ </div>
+ <div class="card">
+  <h2>Ask it</h2>
+  <div class="row"><input type="text" id="q" placeholder="Did I add salt?" aria-label="Question"><button id="ask">Ask</button></div>
+  <div class="row" id="chips"></div>
+  <div class="ans" id="ans" aria-live="polite"></div>
+  <p class="m">Answered on the device from what it saw. With internet, Fireworks AI can take any question in Hindi or English.</p>
+ </div>
+</div>
+<footer><p>Prototype for the iQOO Builders Cup. In the phone app this runs live from the microphone; a web page can't use the mic here, so you play a recording instead. The sample kitchen is a made-up recording with three whistles and a gas hiss.</p></footer>
+</div>
+<script>
+// RasoiSense on-device sound detector (shared by page and tests)
+function fft(re, im) {
+  const n = re.length;
+  for (let i = 1, j = 0; i < n; i++) {
+    let bit = n >> 1;
+    for (; j & bit; bit >>= 1) j ^= bit;
+    j ^= bit;
+    if (i < j) { [re[i], re[j]] = [re[j], re[i]]; [im[i], im[j]] = [im[j], im[i]]; }
+  }
+  for (let len = 2; len <= n; len <<= 1) {
+    const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a);
+    for (let i = 0; i < n; i += len) {
+      let cr = 1, ci = 0;
+      for (let k = 0; k < len / 2; k++) {
+        const ur = re[i + k], ui = im[i + k];
+        const vr = re[i + k + len / 2] * cr - im[i + k + len / 2] * ci;
+        const vi = re[i + k + len / 2] * ci + im[i + k + len / 2] * cr;
+        re[i + k] = ur + vr; im[i + k] = ui + vi;
+        re[i + k + len / 2] = ur - vr; im[i + k + len / 2] = ui - vi;
+        const t = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = t;
+      }
+    }
+  }
+}
+function analyse(x, sr) {
+  const N = 2048, hop = 1024, nf = Math.max(0, Math.floor((x.length - N) / hop) + 1);
+  const win = new Float32Array(N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N));
+  const binHz = sr / N, b0 = Math.round(1500 / binHz), b1 = Math.round(6000 / binHz), bh = Math.round(9000 / binHz);
+  const bands = 48, spec = [], feat = [];
+  const re = new Float32Array(N), im = new Float32Array(N);
+  for (let f = 0; f < nf; f++) {
+    for (let i = 0; i < N; i++) { re[i] = x[f * hop + i] * win[i]; im[i] = 0; }
+    fft(re, im);
+    const mag = new Float32Array(N / 2);
+    let tot = 1e-12, band = 1e-12, pk = 0, lsum = 0, cnt = 0, hb = 1e-12;
+    for (let k = 1; k < N / 2; k++) {
+      const m = re[k] * re[k] + im[k] * im[k]; mag[k] = m; tot += m;
+      if (k >= b0 && k <= b1) { band += m; if (m > pk) pk = m; }
+      if (k >= 40 && k <= bh) { lsum += Math.log(m + 1e-12); cnt++; hb += m; }
+    }
+    const flat = Math.exp(lsum / cnt) / (hb / cnt);
+    feat.push({ e: tot, ratio: band / tot, peak: pk / (band / (b1 - b0 + 1)), flat });
+    const row = new Float32Array(bands);
+    for (let b = 0; b < bands; b++) {
+      const k0 = Math.floor(Math.pow(N / 2, b / bands)), k1 = Math.max(k0 + 1, Math.floor(Math.pow(N / 2, (b + 1) / bands)));
+      let s = 0; for (let k = k0; k < k1; k++) s += mag[k]; row[b] = Math.log10(s / (k1 - k0) + 1e-10);
+    }
+    spec.push(row);
+  }
+  const es = feat.map(f => f.e).sort((a, b) => a - b), floor = es[Math.floor(es.length * 0.2)] || 1e-9;
+  const dt = hop / sr;
+  const runs = (test, minLen, gap) => {
+    const out = []; let s = -1, last = -1;
+    feat.forEach((f, i) => {
+      if (test(f)) { if (s < 0 || i - last > gap / dt) { if (s >= 0) out.push([s, last]); s = i; } last = i; }
+    });
+    if (s >= 0) out.push([s, last]);
+    return out.filter(([a, b]) => (b - a + 1) * dt >= minLen).map(([a, b]) => ({ t0: a * dt, t1: (b + 1) * dt + N / sr }));
+  };
+  const whistles = runs(f => f.ratio > 0.5 && f.peak > 10 && f.e > floor * 8, 0.45, 0.3);
+  const inW = t => whistles.some(w => t >= w.t0 - 0.3 && t <= w.t1 + 0.3);
+  const hiss = runs(f => f.flat > 0.35 && f.e > floor * 4, 3, 0.5).filter(h => !inW((h.t0 + h.t1) / 2));
+  return { whistles, hiss, spec, dt, duration: x.length / sr };
+}
+
+// Streaming version for live microphone input. Feed any chunk size; calls onEvent({type, t0, t1}).
+class LiveDetector {
+  constructor(sr, onEvent, onFrame) {
+    this.sr = sr; this.on = onEvent; this.onFrame = onFrame || (() => {});
+    this.N = 2048; this.hop = 1024; this.buf = new Float32Array(0); this.f = 0;
+    this.win = new Float32Array(this.N).map((_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / this.N));
+    const binHz = sr / this.N; this.b0 = Math.round(1500 / binHz); this.b1 = Math.round(6000 / binHz); this.bh = Math.round(9000 / binHz);
+    this.hist = []; this.floor = 1e-9; this.w = null; this.h = null; this.dt = this.hop / sr;
+    this.re = new Float32Array(this.N); this.im = new Float32Array(this.N);
+  }
+  push(chunk) {
+    const b = new Float32Array(this.buf.length + chunk.length); b.set(this.buf); b.set(chunk, this.buf.length); this.buf = b;
+    while (this.buf.length >= this.N) { this.frame(this.buf.subarray(0, this.N)); this.buf = this.buf.slice(this.hop); }
+  }
+  frame(x) {
+    const { N, re, im } = this; for (let i = 0; i < N; i++) { re[i] = x[i] * this.win[i]; im[i] = 0; }
+    fft(re, im);
+    let tot = 1e-12, band = 1e-12, pk = 0, lsum = 0, cnt = 0, hb = 1e-12; const mag = new Float32Array(N / 2);
+    for (let k = 1; k < N / 2; k++) {
+      const m = re[k] * re[k] + im[k] * im[k]; mag[k] = m; tot += m;
+      if (k >= this.b0 && k <= this.b1) { band += m; if (m > pk) pk = m; }
+      if (k >= 40 && k <= this.bh) { lsum += Math.log(m + 1e-12); cnt++; hb += m; }
+    }
+    const t = this.f * this.dt; this.f++;
+    this.hist.push(tot); if (this.hist.length > 400) this.hist.shift();
+    if (this.f % 20 === 1) { const s = this.hist.slice().sort((a, b) => a - b); this.floor = s[Math.floor(s.length * 0.2)] || 1e-9; }
+    const ratio = band / tot, peak = pk / (band / (this.b1 - this.b0 + 1)), flat = Math.exp(lsum / cnt) / (hb / cnt);
+    const isW = this.f > 20 && ratio > 0.5 && peak > 10 && tot > this.floor * 8;
+    const isH = this.f > 20 && flat > 0.35 && tot > this.floor * 4 && !this.w;
+    this.onFrame(mag, t, isW, isH);
+    this.w = this.run(this.w, isW, t, 0.3, w => { if (w.t1 - w.t0 >= 0.45) this.on({ type: 'whistle', t0: w.t0, t1: w.t1 }); });
+    this.h = this.run(this.h, isH, t, 0.5, h => { if (h.fired) this.on({ type: 'hiss-end', t0: h.t0, t1: h.t1 }); });
+    if (this.h && !this.h.fired && this.h.t1 - this.h.t0 >= 3) { this.h.fired = true; this.on({ type: 'hiss', t0: this.h.t0, t1: this.h.t1 }); }
+  }
+  run(r, hit, t, gap, end) {
+    if (hit) { if (!r) r = { t0: t, t1: t + this.dt }; else r.t1 = t + this.dt; return r; }
+    if (r && t - r.t1 > gap) { end(r); return null; }
+    return r;
+  }
+}
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>Math.floor(t/60)+':'+String(Math.floor(t%60)).padStart(2,'0');
+let res=null,audio=null,url=null,raf=0,said=0;
+function makeSample(){
+  const sr=48000,T=40,n=T*sr,x=new Float32Array(n);let s=1,r=()=>{s=(s*16807)%2147483647;return s/2147483647};
+  const g=()=>{let u=0;for(let i=0;i<6;i++)u+=r();return u-3};
+  let b=0,m=0;for(let i=0;i<n;i++){b+=g();m=m*0.9995+b*0.0005;x[i]=(b-m)*0.004}
+  for(let k=0;k<300;k++){const i=Math.floor(r()*(n-2000)),f=200+r()*400;for(let j=0;j<1440;j++)x[i+j]+=0.04*Math.sin(2*Math.PI*f*j/sr)*Math.exp(-j/384)}
+  for(const st of [6,15,25]){const i0=st*sr,d=2,L=d*sr;let ph=0;for(let j=0;j<L;j++){const t=j/sr,env=Math.min(1,t/0.15)*Math.min(1,(d-t)/0.3),f=3200+60*Math.sin(2*Math.PI*5*t);ph+=2*Math.PI*f/sr;x[i0+j]+=(0.5*Math.sin(ph)+0.15*Math.sin(2*ph)+0.03*g())*env}}
+  for(let i=30*sr;i<38*sr;i++)x[i]+=0.035*g();
+  let mx=0;for(const v of x)mx=Math.max(mx,Math.abs(v));for(let i=0;i<n;i++)x[i]*=0.9/mx;
+  return {x,sr};
+}
+function wav(x,sr){const b=new ArrayBuffer(44+x.length*2),d=new DataView(b),w=(o,s)=>{for(let i=0;i<s.length;i++)d.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');d.setUint32(4,36+x.length*2,true);w(8,'WAVEfmt ');d.setUint32(16,16,true);d.setUint16(20,1,true);d.setUint16(22,1,true);d.setUint32(24,sr,true);d.setUint32(28,sr*2,true);d.setUint16(32,2,true);d.setUint16(34,16,true);w(36,'data');d.setUint32(40,x.length*2,true);
+  for(let i=0;i<x.length;i++)d.setInt16(44+i*2,Math.max(-1,Math.min(1,x[i]))*32767,true);return new Blob([b],{type:'audio/wav'})}
+function draw(now){
+  const cv=$('cv'),W=cv.clientWidth,H=cv.clientHeight,dp=devicePixelRatio||1;cv.width=W*dp;cv.height=H*dp;const c=cv.getContext('2d');c.scale(dp,dp);
+  c.fillStyle='#05091A';c.fillRect(0,0,W,H);if(!res){c.fillStyle='#AEB8D8';c.font='15px Inter';c.fillText('The sound timeline shows here',16,H/2);return}
+  const sp=res.spec,nb=sp[0].length;let lo=1e9,hi=-1e9;for(const r of sp)for(const v of r){if(v<lo)lo=v;if(v>hi)hi=v}
+  const cw=W/sp.length,bh=(H-30)/nb;
+  sp.forEach((r,i)=>r.forEach((v,b)=>{const k=(v-lo)/(hi-lo+1e-9);c.fillStyle=`rgba(${80+150*k},${110+120*k},255,${k*k})`;c.fillRect(i*cw,H-30-(b+1)*bh,cw+1,bh+1)}));
+  const X=t=>t/res.duration*W;
+  for(const h of res.hiss){c.fillStyle='rgba(255,93,93,.28)';c.fillRect(X(h.t0),0,X(h.t1)-X(h.t0),H-30);c.fillStyle='#FF5D5D';c.fillRect(X(h.t0),H-26,X(h.t1)-X(h.t0),8)}
+  res.whistles.forEach((w,i)=>{c.fillStyle='rgba(92,242,195,.22)';c.fillRect(X(w.t0),0,X(w.t1)-X(w.t0),H-30);c.fillStyle='#5CF2C3';c.fillRect(X(w.t0),H-26,Math.max(4,X(w.t1)-X(w.t0)),8);c.font='600 14px Inter';c.fillText(String(i+1),X(w.t0)+3,16)});
+  if(now!=null){c.fillStyle='#FFE27A';c.fillRect(X(now)-1,0,3,H)}
+}
+function heard(t){return res?res.whistles.filter(w=>w.t1<=t).length:0}
+function speak(s){try{const u=new SpeechSynthesisUtterance(s);u.lang='en-IN';speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}}
+function ui(t){
+  const n=heard(t),tg=+$('target').value;$('count').textContent=n;
+  $('dots').innerHTML=Array.from({length:tg},(_,i)=>`<i class="${i<n?'on':''}"></i>`).join('');
+  const hissNow=res&&res.hiss.find(h=>t>=h.t0+3&&t<=h.t1+1);
+  const a=$('alert');
+  if(n>=tg){a.className='alert show';a.textContent=`Whistle ${tg}! Switch off the stove.`;if(said<1){said=1;speak(`Whistle ${tg}. Switch off the stove now.`)}}
+  else if(hissNow){a.className='alert show';a.textContent='Gas hiss with no flame sound. Check the knob.';if(said<2){said=2;speak('I hear gas hissing. Please check the stove knob.')}}
+  else{a.className='alert';}
+  $('state').textContent=audio&&!audio.paused?'Listening…':(res?'Done listening':'Press "Play sample kitchen" to start');
+  draw(t);
+}
+function list(){
+  const ev=[...res.whistles.map((w,i)=>({t:w.t0,h:`<span class="w">Whistle ${i+1}</span> at ${fmt(w.t0)}`})),...res.hiss.map(h=>({t:h.t0,h:`<span class="h">Gas hiss for ${Math.round(h.t1-h.t0)} s</span> from ${fmt(h.t0)}`}))].sort((a,b)=>a.t-b.t);
+  $('events').innerHTML=ev.length?ev.map(e=>`<li>${e.h}</li>`).join(''):'<li class="m">No whistle or hiss found in this recording.</li>';
+}
+function run(x,sr,blob,name){
+  stop();res=analyse(x,sr);said=0;list();$('info').textContent=`${esc(name)} · ${fmt(res.duration)}`;
+  if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(blob);audio=new Audio(url);
+  audio.play().catch(()=>{$('state').textContent='Press play again to hear it'});
+  const tick=()=>{ui(audio.currentTime);if(!audio.paused&&!audio.ended)raf=requestAnimationFrame(tick);else ui(audio.ended?res.duration:audio.currentTime)};raf=requestAnimationFrame(tick);
+}
+function stop(){if(audio){audio.pause()}cancelAnimationFrame(raf);try{speechSynthesis.cancel()}catch(e){}}
+$('sample').onclick=()=>{const {x,sr}=makeSample();run(x,sr,wav(x,sr),'Sample kitchen')};
+$('stop').onclick=()=>{stop();if(res)ui(audio?audio.currentTime:0)};
+$('file').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('info').textContent='Reading…';
+  try{const ac=new (window.AudioContext||window.webkitAudioContext)();const buf=await ac.decodeAudioData(await f.arrayBuffer());
+    const ch=buf.numberOfChannels,n=buf.length,x=new Float32Array(n);for(let c=0;c<ch;c++){const d=buf.getChannelData(c);for(let i=0;i<n;i++)x[i]+=d[i]/ch}
+    run(x,buf.sampleRate,f,f.name)}catch(err){$('info').textContent='Could not read that file. Try an MP3, WAV or MP4.'}
+  e.target.value=''};
+$('target').onchange=()=>{said=0;ui(audio?audio.currentTime:0)};
+// memory
+const ING=['Salt','Turmeric','Chilli','Oil','Ginger','Water'];let log=[];
+try{log=JSON.parse(localStorage.getItem('rs_log')||'[]')}catch(e){}
+const save=()=>{try{localStorage.setItem('rs_log',JSON.stringify(log))}catch(e){}};
+const ago=ms=>{const m=Math.round((Date.now()-ms)/60000);return m<1?'just now':m===1?'1 minute ago':m<60?m+' minutes ago':Math.round(m/60)+' h ago'};
+const tm=ms=>new Date(ms).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'});
+function renderLog(){$('log').innerHTML=log.length?log.slice().reverse().map(e=>`<li>${esc(e.i)} <span class="m">at ${tm(e.t)}</span></li>`).join('')+'<li><button id="clr">Clear</button></li>':'<li class="m">Nothing added yet.</li>';const b=$('clr');if(b)b.onclick=()=>{log=[];save();renderLog()}}
+$('ing').innerHTML=ING.map(i=>`<button data-i="${i}">+ ${i}</button>`).join('');
+$('ing').onclick=e=>{const i=e.target.dataset&&e.target.dataset.i;if(!i)return;log.push({i,t:Date.now()});save();renderLog()};
+function answer(q){
+  const s=q.toLowerCase(),hit=ING.find(i=>s.includes(i.toLowerCase())||(i==='Turmeric'&&s.includes('haldi'))||(i==='Salt'&&s.includes('namak'))||(i==='Chilli'&&s.includes('mirch')));
+  if(/whistle|seeti/.test(s)){const n=heard(audio?audio.currentTime:0);return n?`${n} whistle${n>1?'s':''} so far.`:'No whistles yet.'}
+  if(!hit)return 'I can answer about whistles and what went in the pot. Try "Did I add salt?"';
+  const es=log.filter(e=>e.i===hit);if(!es.length)return `No, I haven't seen ${hit.toLowerCase()} go in yet.`;
+  const last=es[es.length-1];return `Yes, ${hit.toLowerCase()} went in ${es.length>1?es.length+' times, last ':''}at ${tm(last.t)} (${ago(last.t)}).`;
+}
+const doAsk=q=>{if(q.trim())$('ans').textContent=answer(q)};
+$('ask').onclick=()=>doAsk($('q').value);$('q').onkeydown=e=>{if(e.key==='Enter')doAsk($('q').value)};
+$('chips').innerHTML=['Did I add salt?','Haldi daala?','How many whistles?'].map(q=>`<button>${q}</button>`).join('');
+$('chips').onclick=e=>{if(e.target.tagName==='BUTTON'){$('q').value=e.target.textContent;doAsk(e.target.textContent)}};
+renderLog();ui(0);
+new ResizeObserver(()=>draw(audio?audio.currentTime:null)).observe($('cv'));
+}
+</script></body></html>
