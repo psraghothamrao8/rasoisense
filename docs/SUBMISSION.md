@@ -2,13 +2,13 @@
 
 Due Sun Dec 20, 11:59 PM IST. The team lead submits from the portal.
 
-| # | Link | What it points to | Still needed |
-|---|------|-------------------|--------------|
-| 1 | Prototype | The phone app page on GitHub Pages (`docs/index.html`), plus the Android install file on the latest release | Repo made public and Pages turned on (branch `main`, folder `/docs`) |
-| 2 | Demo video | Screen recording of the app counting whistles from the sample kitchen, joined to the animated story video | Recording, after Pages is on |
-| 3 | Team video (60 to 120 s) | Both team members on camera, script below | Recording by the team |
-| 4 | Code repository | This repository | Repo made public |
-| 5 | Pitch deck | Google Slides copy in the team lead's Drive (PDF also in `docs/`) | Sharing set to anyone with the link can view |
+| # | Link | Paste this | Status |
+|---|------|------------|--------|
+| 1 | Prototype | https://psraghothamrao8.github.io/rasoisense/ (Android app: https://github.com/psraghothamrao8/rasoisense/releases/tag/latest) | Live |
+| 2 | Demo video | https://drive.google.com/file/d/1N9HsFYOvqVjp2hORfJ8sHjs22s5bumPf/view | Ready, 64 s, anyone with the link can view |
+| 3 | Team video (60 to 120 s) | Your own upload | Recording by the team, script below |
+| 4 | Code repository | https://github.com/psraghothamrao8/rasoisense | Public |
+| 5 | Pitch deck | https://docs.google.com/presentation/d/1e8gAFfNFUzgiNfyYpytVj04wA8kvrw9qTc64ZKY01VY/view | Anyone with the link can view (PDF also in `docs/`) |
 
 ## Team video script (about 90 seconds)
 
