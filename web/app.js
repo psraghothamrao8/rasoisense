@@ -25,11 +25,14 @@ function onEvent(e){
 // scrolling sound picture
 const cv=$('cv');let cc=null,col=0;
 function setupCanvas(){const dp=devicePixelRatio||1;cv.width=cv.clientWidth*dp;cv.height=cv.clientHeight*dp;cc=cv.getContext('2d');cc.fillStyle='#05091A';cc.fillRect(0,0,cv.width,cv.height);col=0}
+let lref=null;
 function onFrame(mag,t,isW,isH){
   if(!cc)setupCanvas();const H=cv.height,W=cv.width,bands=40;
   if(col>=W){const img=cc.getImageData(2,0,W-2,H);cc.putImageData(img,0,0);col=W-2}
-  for(let b=0;b<bands;b++){const k0=Math.floor(Math.pow(mag.length,b/bands)),k1=Math.max(k0+1,Math.floor(Math.pow(mag.length,(b+1)/bands)));let s=0;for(let k=k0;k<k1;k++)s+=mag[k];
-    const v=Math.max(0,Math.min(1,(Math.log10(s/(k1-k0)+1e-10)+6)/6));cc.fillStyle=isW?`rgba(92,242,195,${v})`:isH?`rgba(255,93,93,${v})`:`rgba(120,150,255,${v*v})`;cc.fillRect(col,H-(b+1)*H/bands,2,H/bands+1)}
+  cc.fillStyle='#05091A';cc.fillRect(col,0,2,H);
+  const L=[];for(let b=0;b<bands;b++){const k0=Math.floor(Math.pow(mag.length,b/bands)),k1=Math.max(k0+1,Math.floor(Math.pow(mag.length,(b+1)/bands)));let s=0;for(let k=k0;k<k1;k++)s+=mag[k];L.push(Math.log10(s/(k1-k0)+1e-10))}
+  const med=L.slice().sort((a,b)=>a-b)[bands>>1];lref=lref===null?med:lref*0.98+med*0.02;
+  for(let b=0;b<bands;b++){const v=Math.max(0.04,Math.min(1,(L[b]-lref+0.5)/4.5));cc.fillStyle=isW?`rgba(92,242,195,${v})`:isH?`rgba(255,93,93,${v})`:`rgba(120,150,255,${v*0.8})`;cc.fillRect(col,H-(b+1)*H/bands,2,H/bands+1)}
   col+=2;
 }
 async function start(){
@@ -51,7 +54,7 @@ function makeSample(sr){const T=40,len=T*sr,x=new Float32Array(len);let s=1;cons
   let b=0,m=0;for(let i=0;i<len;i++){b+=g();m=m*0.9995+b*0.0005;x[i]=(b-m)*0.004}
   for(let k=0;k<300;k++){const i=Math.floor(r()*(len-2000)),f=200+r()*400;for(let j=0;j<Math.round(0.03*sr);j++)x[i+j]+=0.04*Math.sin(2*Math.PI*f*j/sr)*Math.exp(-j/(0.008*sr))}
   for(const st of [6,15,25]){const i0=st*sr,d=2,L=d*sr;let ph=0;for(let j=0;j<L;j++){const t=j/sr,env=Math.min(1,t/0.15)*Math.min(1,(d-t)/0.3),f=3200+60*Math.sin(2*Math.PI*5*t);ph+=2*Math.PI*f/sr;x[i0+j]+=(0.5*Math.sin(ph)+0.15*Math.sin(2*ph)+0.03*g())*env}}
-  for(let i=30*sr;i<38*sr;i++)x[i]+=0.035*g();let mx=0;for(const v of x)mx=Math.max(mx,Math.abs(v));for(let i=0;i<len;i++)x[i]*=0.9/mx;return x}
+  for(let i=30*sr;i<38*sr;i++)x[i]+=0.1*g();let mx=0;for(const v of x)mx=Math.max(mx,Math.abs(v));for(let i=0;i<len;i++)x[i]*=0.9/mx;return x}
 $('sample').onclick=()=>{if(ctx)stop();ctx=new (window.AudioContext||window.webkitAudioContext)();const sr=ctx.sampleRate,x=makeSample(sr);
   const buf=ctx.createBuffer(1,x.length,sr);buf.getChannelData(0).set(x);src=ctx.createBufferSource();src.buffer=buf;
   det=new LiveDetector(sr,onEvent,onFrame);proc=ctx.createScriptProcessor(4096,1,1);proc.onaudioprocess=ev=>det.push(new Float32Array(ev.inputBuffer.getChannelData(0)));
