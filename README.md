@@ -6,9 +6,8 @@ Your kitchen's third umpire. RasoiSense listens to the kitchen on the phone itse
 - **Watches:** remembers what went into the pot (salt, haldi, chilli), so "Did I add salt?" gets a real answer.
 - **Thinks on the phone:** detection runs on the device and works with no internet.
 - **Acts:** tells you when to switch off the stove, and alerts family if a flame is left on with nobody around.
-- **Online extra:** with internet, Fireworks AI answers any cooking question in Hindi or English.
 
-Built for the iQOO Builders Cup (Smart Living) and the Fireworks Ultra-fast Buildathon.
+Built for the iQOO Builders Cup – India Edition (Smart Living track).
 
 ## Install the Android app
 

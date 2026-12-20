@@ -800,7 +800,7 @@ def scene_explain(c, t):
             c.restore()
         c.restore()
         _dash(c, [(1100, 640), (1235, 640)], '#FF8A8A', t)
-    # ---------- Fireworks cloud (online extra)
+    # ---------- Online assistant (online extra)
     k6 = ease_back((t - T['h06']) / 0.5)
     if k6 > 0.01:
         cx, cy = 1560, 270
@@ -812,7 +812,7 @@ def scene_explain(c, t):
         cl = skia.Op(cl, skia.Path(), skia.kUnion_PathOp) or cl
         filled(c, cl, '#7C4DFF', lw=6, off=(10, 10))
         text(c, 'ONLINE EXTRA', cx, cy - 92, 26, '#FFE27A', 700)
-        text(c, 'Fireworks AI', cx, cy - 40, 52, '#FFFFFF', 700, font=BALOO, stroke=(INK, 8))
+        text(c, 'Online AI', cx, cy - 40, 52, '#FFFFFF', 700, font=BALOO, stroke=(INK, 8))
         q = ease_back((t - T['h06'] - 1.0) / 0.4)
         if q > 0.01:
             _pop(c, cx - 70, cy + 40, q); _bubble(c, cx - 230, cy + 2, 300, 70, 'Did I add salt?', '#FFFFFF', INK, 30, 'l'); c.restore()
@@ -919,7 +919,7 @@ def frame(c, t):
         if a > 0:
             c.drawRect(skia.Rect.MakeWH(W, H), P('#FFD873', a=255 * a))
             logo(c, 960, 470, 1.0, 255 * a)
-            text(c, 'Built for iQOO phones  ·  Powered by Fireworks AI', 960, 660, 44, INK, 600, a=255 * a)
+            text(c, 'Built for iQOO phones', 960, 660, 44, INK, 600, a=255 * a)
     if T['phone'] + 0.4 <= t < T['w3']:
         a = 255 * clamp((T['w3'] - t) / 0.3)
         sc = ease_back((t - T['phone'] - 0.4) / 0.5) * clamp((T['w3'] - t) / 0.3)
